@@ -16,8 +16,9 @@ OnePlus Ace 2 Pro（PJA110，SM8550 / kalama）的 Linux 6.18 移植仓库。
 
 - `docs/PLAN.md` —— 完整方案（路线、阶段、验收、风险）
 - `docs/STATUS.md` —— 当前进度与日志
-- `scripts/sync_sources.sh` —— 拉取三个官方仓库并平铺成一加 16 构建工作区
-- `.github/workflows/` —— GitHub Actions 探测与构建
+- `scripts/sync_sources.sh` —— 拉取三个官方仓库，按一加 16 repo manifest 的布局平铺成工作区 `work/`
+- `scripts/fetch_aosp_deps.sh` —— 按 AOSP `kernel/manifest`（`common-android17-6.18`）拉取 kleaf 需要的 prebuilts / external
+- `.github/workflows/m0-build.yml` —— GitHub Actions 原样构建（`art perf`）
 
 ## 当前阶段
 

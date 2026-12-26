@@ -1,0 +1,69 @@
+name: m0-build
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "kernel target (default art = OnePlus 16)"
+        default: art
+      variant:
+        description: "variant (perf / consolidate)"
+        default: perf
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Env info
+        run: |
+          nproc; free -g; df -h /
+
+      - name: Sync OnePlus 16 sources (pinned commits)
+        run: bash scripts/sync_sources.sh "$PWD/work"
+
+      - name: Fetch AOSP prebuilts/external deps
+        run: bash scripts/fetch_aosp_deps.sh "$PWD/work" 2>&1 | tee deps.log
+
+      - name: Build (build_with_bazel.py)
+        run: |
+          set -o pipefail
+          cd work
+          export ANDROID_BUILD_TOP="$PWD"
+          export TARGET_BOARD_PLATFORM="${{ inputs.target }}"
+          export TARGET_BUILD_VARIANT=user
+          export OPLUS_VND_BUILD_PLATFORM=SM8975
+          KP="$PWD/kernel_platform"
+          export PATH="$KP/prebuilts/clang/host/linux-x86/llvm-binutils-stable:$KP/prebuilts/build-tools/path/linux-x86:$KP/prebuilts/kernel-build-tools/linux-x86/bin:$PATH"
+          if [ -d "$KP/prebuilts/jdk/jdk21/linux-x86" ]; then export JAVA_HOME="$KP/prebuilts/jdk/jdk21/linux-x86"; export PATH="$JAVA_HOME/bin:$PATH"; fi
+          python3 kernel_platform/build_with_bazel.py \
+            -t "${{ inputs.target }}" "${{ inputs.variant }}" \
+            --target_build_variant user \
+            --out_dir "$PWD/out/msm-kernel-${{ inputs.target }}-${{ inputs.variant }}" \
+            --cache_dir "$PWD/out" 2>&1 | tee "$PWD/build.log"
+
+      - name: List dist
+        if: always()
+        run: |
+          ls -la work/out/msm-kernel-*/dist 2>/dev/null | head -50 || true
+          df -h /
+
+      - name: Upload logs (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: m0-logs-${{ github.run_id }}
+          path: |
+            deps.log
+            work/build.log
+          if-no-files-found: ignore
+
+      - name: Upload dist (on success)
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: m0-art-perf-dist-${{ github.run_id }}
+          path: work/out/msm-kernel-${{ inputs.target }}-${{ inputs.variant }}/dist
+          if-no-files-found: error

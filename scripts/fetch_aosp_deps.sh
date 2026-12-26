@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Fetch AOSP prebuilts / external projects needed by the OnePlus 16 6.18 kleaf build.
+# Source of truth: AOSP kernel/manifest branch common-android17-6.18 (default.xml).
+# Everything lands inside $WS/kernel_platform (same layout as OnePlus's own manifest).
+# Usage: scripts/fetch_aosp_deps.sh [WS_DIR]   (default: ./work)
+set -euo pipefail
+
+WS="${1:-$PWD/work}"
+KP="$WS/kernel_platform"
+GS=https://android.googlesource.com
+JOBS="${JOBS:-4}"
+BR_TRY=("${AOSP_BRANCH:-main-kernel-2026}" "")
+
+clone_one() { # name dest_rel
+  local name=$1 rel=$2 dest="$KP/$2"
+  if [ -d "$dest/.git" ]; then echo "[deps] skip $rel"; return 0; fi
+  rm -rf "$dest"; mkdir -p "$(dirname "$dest")"
+  local br
+  for br in "${BR_TRY[@]}"; do
+    if [ -n "$br" ]; then
+      if git clone -q --depth 1 -b "$br" "$GS/$name" "$dest" 2>/dev/null; then echo "[deps] $rel <- $name@$br"; return 0; fi
+    else
+      if git clone -q --depth 1 "$GS/$name" "$dest" 2>/dev/null; then echo "[deps] $rel <- $name@HEAD"; return 0; fi
+    fi
+    rm -rf "$dest"
+  done
+  echo "[deps] FAILED $name -> $rel" >&2
+  return 1
+}
+
+DEPS=(
+  # ---- prebuilts ----
+  "platform/prebuilts/clang/host/linux-x86 prebuilts/clang/host/linux-x86"
+  "platform/prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8 prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8"
+  "platform/prebuilts/build-tools prebuilts/build-tools"
+  "platform/prebuilts/clang-tools prebuilts/clang-tools"
+  "kernel/prebuilts/build-tools prebuilts/kernel-build-tools"
+  "platform/prebuilts/rust-toolchain/linux-x86 prebuilts/rust-toolchain/linux-x86"
+  "toolchain/prebuilts/ndk/r27 prebuilts/ndk-r27"
+  "platform/prebuilts/jdk/jdk11 prebuilts/jdk/jdk11"
+  "platform/prebuilts/jdk/jdk21 prebuilts/jdk/jdk21"
+  "platform/system/tools/mkbootimg tools/mkbootimg"
+  # ---- external (local_path_override deps of kleaf MODULE.bazel) ----
+  "platform/external/argp-standalone external/argp-standalone"
+  "platform/external/avb external/avb"
+  "platform/external/dwarves external/dwarves"
+  "platform/external/dtc external/qcom-dtc"
+  "platform/external/libcap external/libcap"
+  "platform/external/libcap-ng external/libcap-ng"
+  "platform/external/lz4 external/lz4"
+  "platform/external/obstack external/obstack"
+  "platform/external/toybox external/toybox"
+  "platform/external/zlib external/zlib"
+  "platform/external/zopfli external/zopfli"
+  "platform/external/pigz external/pigz"
+  "platform/external/kmod external/kmod"
+  "platform/external/zstd external/zstd"
+  "platform/external/python/absl-py external/python/absl-py"
+  "platform/external/bazel-contrib-bazel_features external/bazel-contrib-bazel_features"
+  "platform/external/bazel-skylib external/bazel-skylib"
+  "platform/external/bazel-contrib-supply-chain external/bazel-contrib-supply-chain"
+  "platform/external/bazelbuild-platforms external/bazelbuild-platforms"
+  "platform/external/bazelbuild-rules_cc external/bazelbuild-rules_cc"
+  "platform/external/bazel-contrib-rules_devicetree external/bazel-contrib-rules_devicetree"
+  "platform/external/bazelbuild-rules_license external/bazelbuild-rules_license"
+  "platform/external/bazelbuild-rules_pkg external/bazelbuild-rules_pkg"
+  "platform/external/bazelbuild-rules_python external/bazelbuild-rules_python"
+  "platform/external/bazelbuild-rules_shell external/bazelbuild-rules_shell"
+  "platform/external/bazelbuild-rules_rust external/bazelbuild-rules_rust"
+  "platform/external/bazelbuild-bazel-central-registry external/bazelbuild-bazel-central-registry"
+)
+
+pids=()
+fail=0
+for spec in "${DEPS[@]}"; do
+  set -- $spec
+  clone_one "$1" "$2" &
+  pids+=($!)
+  while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do sleep 2; done
+done
+for p in "${pids[@]}"; do wait "$p" || fail=1; done
+if [ "$fail" != 0 ]; then echo "[deps] some deps failed" >&2; exit 1; fi
+
+echo "[deps] all fetched; size:"
+du -sh "$KP/prebuilts" "$KP/external" 2>/dev/null || true

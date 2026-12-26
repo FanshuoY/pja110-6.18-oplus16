@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Fetch the three OnePlus 16 official 6.18 repos at pinned commits and lay them out
-# as the OnePlus 16 build workspace:
-#   $OUT/common/           android_kernel_common_oneplus_sm8975
-#   $OUT/soc-repo/         android_kernel_oneplus_sm8975
-#   $OUT/kernel_platform/  android_kernel_modules_and_devicetree_oneplus_sm8975/kernel_platform
-#   $OUT/vendor/           android_kernel_modules_and_devicetree_oneplus_sm8975/vendor
+# exactly like OnePlus's repo manifest does:
+#   $OUT/kernel_platform/             android_kernel_modules_and_devicetree_oneplus_sm8975/kernel_platform
+#   $OUT/vendor/                      android_kernel_modules_and_devicetree_oneplus_sm8975/vendor
+#   $OUT/kernel_platform/common/      android_kernel_common_oneplus_sm8975
+#   $OUT/kernel_platform/soc-repo/    android_kernel_oneplus_sm8975
 # Usage: scripts/sync_sources.sh [OUT_DIR]   (default: ./work)
 set -euo pipefail
 
@@ -24,10 +24,10 @@ fetch() { # repo sha dest
   curl -fsSL "https://codeload.github.com/$repo/tar.gz/$sha" | tar -xz -C "$dest" --strip-components=1
 }
 
-mkdir -p "$OUT"
-fetch "$COMMON_REPO" "$COMMON_SHA" "$OUT/common"
-fetch "$SOC_REPO" "$SOC_SHA" "$OUT/soc-repo"
+rm -rf "$OUT"; mkdir -p "$OUT"
 fetch "$DT_REPO" "$DT_SHA" "$OUT"
+fetch "$COMMON_REPO" "$COMMON_SHA" "$OUT/kernel_platform/common"
+fetch "$SOC_REPO" "$SOC_SHA" "$OUT/kernel_platform/soc-repo"
 
 echo "[sync] done:"
-ls -la "$OUT"
+ls -la "$OUT" "$OUT/kernel_platform" | head -40
