@@ -20,6 +20,11 @@ ln -sfn "../../prebuilts/kernel-build-tools" "$KP/build/prebuilts/kernel-build-t
 ln -sfn "../../prebuilts/clang-tools" "$KP/build/prebuilts/clang-tools"
 ln -sfn "../../prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8/sysroot" "$KP/build/build-tools/sysroot"
 
+# --- kleaf injects soc-repo/BUILD.dtc as BUILD.bazel of the qcom-dtc repo (external/qcom-dtc).
+# AOSP platform/external/dtc ships its own BUILD.bazel, which makes the symlink collide
+# ("File exists"). OnePlus's CLO dtc repo has no BUILD.bazel; drop it here.
+rm -f "$KP/external/qcom-dtc/BUILD.bazel"
+
 n=0; miss=0
 while IFS=$'\t' read -r path target; do
   case "${path:-}" in ''|\#*) continue;; esac
