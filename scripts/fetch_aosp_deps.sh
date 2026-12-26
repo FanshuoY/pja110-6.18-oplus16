@@ -8,6 +8,10 @@ set -euo pipefail
 WS="${1:-$PWD/work}"
 KP="$WS/kernel_platform"
 GS=https://android.googlesource.com
+CLO=https://git.codelinaro.org/clo/la
+# OnePlus 16's soc-repo/BUILD.dtc expects Qualcomm's dtc fork (version_non_gen.h, no BUILD.bazel),
+# same as OnePlus 15 manifest: kernel_platform/external/dtc from CodeLinaro.
+QCOM_DTC_BRANCH="${QCOM_DTC_BRANCH:-kernel.build.lnx.3.0.r50-rel}"
 JOBS="${JOBS:-4}"
 BR_TRY=("${AOSP_BRANCH:-main-kernel-2026}" "")
 
@@ -16,6 +20,13 @@ clone_one() { # name dest_rel
   if [ -d "$dest/.git" ]; then echo "[deps] skip $rel"; return 0; fi
   rm -rf "$dest"; mkdir -p "$(dirname "$dest")"
   local br
+  if [[ "$name" == clo:* ]]; then
+    if git clone -q --depth 1 -b "$QCOM_DTC_BRANCH" "$CLO/${name#clo:}" "$dest" 2>/dev/null; then
+      echo "[deps] $rel <- clo:${name#clo:}@$QCOM_DTC_BRANCH"; return 0
+    fi
+    rm -rf "$dest"
+    echo "[deps] FAILED clo:${name#clo:} -> $rel" >&2; return 1
+  fi
   for br in "${BR_TRY[@]}"; do
     if [ -n "$br" ]; then
       if git clone -q --depth 1 -b "$br" "$GS/$name" "$dest" 2>/dev/null; then echo "[deps] $rel <- $name@$br"; return 0; fi
@@ -44,7 +55,7 @@ DEPS=(
   "platform/external/argp-standalone external/argp-standalone"
   "platform/external/avb external/avb"
   "platform/external/dwarves external/dwarves"
-  "platform/external/dtc external/qcom-dtc"
+  "clo:kernel_platform/external/dtc external/qcom-dtc"
   "platform/external/libcap external/libcap"
   "platform/external/libcap-ng external/libcap-ng"
   "platform/external/lz4 external/lz4"

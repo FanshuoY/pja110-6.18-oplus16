@@ -13,3 +13,4 @@
 - 2026-12-26：Actions 探测通过（googlesource 可达）；对照 OnePlusOSS/kernel_manifest（sm8850 分支）确认 prebuilts/external 布局；提交 m0-build.yml 首次构建。
 - 2026-12-26 run1（51916849639）：AOSP 依赖拉取成功（~5 分钟）；bazel 加载 `soc-repo` 失败 —— 一加16 公开仓库丢了指向仓库外的符号链接（如 `soc-repo/arch/arm64/boot/dts/vendor -> qcom/opensource/devicetree`、kleaf hermetic tools）。对照一加15(sm8850)同位置仓库整理出 141 条可恢复链接 → `scripts/symlinks.tsv` + `scripts/workspace_fixups.sh`。
 - 2026-12-26 run2（51917853867）：fixups 恢复 101 条链接（40 条目标在一加16 树里不存在，跳过）；bazel 分析推进，报 `external/qcom-dtc/BUILD.bazel` 与 kleaf 注入的 `soc-repo/BUILD.dtc` 冲突（File exists）→ fixups 里删除 AOSP dtc 自带 BUILD.bazel。
+- 2026-12-26 run3（51918716626）：bazel 分析通过，开始编译；qcom-dtc 编译报缺 `version_non_gen.h` —— 一加16 的 `soc-repo/BUILD.dtc` 对应的是 Qualcomm dtc 分支（含 version_non_gen.h、无 BUILD.bazel，一加15 manifest 即用 CLO `kernel_platform/external/dtc`）。已改为从 CodeLinaro `kernel.build.lnx.3.0.r50-rel` 拉取 qcom-dtc（本机实测可达，含该头文件）。
