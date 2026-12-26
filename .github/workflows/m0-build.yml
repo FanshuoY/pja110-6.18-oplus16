@@ -39,8 +39,8 @@ jobs:
           printf '/dts-v1/;\n/ { compatible = "t"; };\n' > /tmp/t.dts
           "$KP/prebuilts/kernel-build-tools/linux_musl-x86/bin/dtc" -I dts -O dtb -o /tmp/t.dtb -Wno-interrupt_map /tmp/t.dts && echo "prebuilt dtc accepts -Wno-interrupt_map"
           ls "$KP/prebuilts/kernel-build-tools/linux_musl-x86/bin" | wc -l
-          ls "$KP/external/qcom-dtc"/version_*.h
-          grep -n "interrupt_map" "$KP/external/qcom-dtc/checks.c" | head -3
+          ls "$KP/external/qcom-dtc"/fdtoverlaymerge.c "$KP/external/qcom-dtc"/version_non_gen.h
+          grep -n "WARNING(interrupt_map" "$KP/external/qcom-dtc/checks.c" | head -3
           "$KP/prebuilts/kernel-build-tools/bazel/linux-x86_64/bazel" --version 2>&1 || true
 
       - name: Build (build_with_bazel.py)

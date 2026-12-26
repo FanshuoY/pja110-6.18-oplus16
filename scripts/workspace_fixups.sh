@@ -25,15 +25,14 @@ ln -sfn "../../prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8/sysroot" 
 # ("File exists"). OnePlus's CLO dtc repo has no BUILD.bazel; drop it here.
 rm -f "$KP/external/qcom-dtc/BUILD.bazel"
 
-# --- @dtc is built from source (kleaf: dtc_from_sources forced on) out of external/qcom-dtc,
-# using OnePlus's soc-repo/BUILD.dtc, which expects version_gen.h / version_non_gen.h in the
-# source tree. AOSP platform/external/dtc only generates version_gen.h from its Makefile.
-if [ -d "$KP/external/qcom-dtc" ]; then
-  for h in version_gen.h version_non_gen.h; do
-    if [ ! -e "$KP/external/qcom-dtc/$h" ]; then
-      printf '#define DTC_VERSION "DTC 1.7.0-Android-build"\n' > "$KP/external/qcom-dtc/$h"
-    fi
-  done
+# --- @dtc is built from source (kleaf: dtc_from_sources forced on) out of external/qcom-dtc
+# (Qualcomm's dtc fork) using OnePlus's soc-repo/BUILD.dtc. The fork is dtc 1.6.0 and does not
+# know the `interrupt_map` check that common's Makefile.dtbs disables (-Wno-interrupt_map), so
+# backport the check from dtc 1.7 (see patches/qcom-dtc-interrupt-map.patch).
+DTC_PATCH="$HERE/../patches/qcom-dtc-interrupt-map.patch"
+if [ -d "$KP/external/qcom-dtc" ] && ! grep -q 'WARNING(interrupt_map' "$KP/external/qcom-dtc/checks.c" 2>/dev/null; then
+  git -C "$KP/external/qcom-dtc" apply "$DTC_PATCH" 2>/dev/null     || patch -p1 -d "$KP/external/qcom-dtc" < "$DTC_PATCH"
+  echo "[fixups] qcom-dtc: backported interrupt_map check"
 fi
 
 n=0; miss=0

@@ -12,13 +12,16 @@ CLO=https://git.codelinaro.org/clo/la
 # Notes (run6/run7 findings):
 #   external/qcom-dtc  : kleaf's bazel.MODULE.bazel maps repo @dtc -> external/qcom-dtc with
 #                        soc-repo/BUILD.dtc, and dtc_from_sources is forced True (--nodtc_from_sources is
-#                        rejected). So dtc is built from source. CodeLinaro's Qualcomm fork is dtc 1.6.0
-#                        on every branch (no `interrupt_map` check) and fails on common's
-#                        `-Wno-interrupt_map`; use AOSP platform/external/dtc (1.7.0, has the check).
-#                        workspace_fixups.sh drops in the version_gen.h/version_non_gen.h the BUILD.dtc expects.
+#                        rejected), so dtc/fdtoverlay/fdtoverlaymerge are built from source. The source
+#                        must be Qualcomm's fork (fdtoverlaymerge.c, libfdt fdt_overlay_merge(),
+#                        version_non_gen.h). CodeLinaro's fork is dtc 1.6.0 on every branch and lacks the
+#                        `interrupt_map` check that common's Makefile.dtbs disables (-Wno-interrupt_map);
+#                        patches/qcom-dtc-interrupt-map.patch backports the 1.7 check (applied by
+#                        workspace_fixups.sh).
 #   kernel-build-tools : keep AOSP main-kernel-2026 (bazel 8.7.0 + BUILD.bazel has mkbootimg/unpack_bootimg/
 #                        avbtool/pahole/... targets + linux_musl-x86/bin/dtc 1.7.0). CodeLinaro r81 has no
 #                        mkbootimg/unpack_bootimg targets and ships bazel 8.0.0 (too old: Starlark set).
+QCOM_DTC_BRANCH="${QCOM_DTC_BRANCH:-kernel.build.lnx.3.0.r50-rel}"
 JOBS="${JOBS:-4}"
 BR_TRY=("${AOSP_BRANCH:-main-kernel-2026}" "")
 
@@ -64,7 +67,7 @@ DEPS=(
   "platform/external/argp-standalone external/argp-standalone"
   "platform/external/avb external/avb"
   "platform/external/dwarves external/dwarves"
-  "platform/external/dtc external/qcom-dtc"
+  "clo:kernel_platform/external/dtc@${QCOM_DTC_BRANCH} external/qcom-dtc"
   "platform/external/libcap external/libcap"
   "platform/external/libcap-ng external/libcap-ng"
   "platform/external/lz4 external/lz4"
