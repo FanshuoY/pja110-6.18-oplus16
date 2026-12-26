@@ -1,0 +1,23 @@
+name: probe-aosp
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Probe googlesource / manifest / prebuilts
+        run: |
+          set -x
+          uname -a; nproc; free -g; df -h /
+          curl -sSI --max-time 30 https://android.googlesource.com | head -3
+          echo "--- kernel/manifest branches ---"
+          timeout 120 git ls-remote https://android.googlesource.com/kernel/manifest | awk '{print $2}' | grep -E 'android1[5-9]|common-' | tail -40 || true
+          echo "--- kernel/common android17 branches ---"
+          timeout 120 git ls-remote https://android.googlesource.com/kernel/common | awk '{print $2}' | grep -E 'android17' | tail -20 || true
+          echo "--- prebuilts/clang refs ---"
+          timeout 120 git ls-remote https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86 | head -10 || true
+          echo "--- prebuilts/build-tools refs ---"
+          timeout 60 git ls-remote https://android.googlesource.com/platform/prebuilts/build-tools | head -5 || true
