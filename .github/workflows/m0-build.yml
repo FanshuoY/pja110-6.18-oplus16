@@ -27,6 +27,9 @@ jobs:
       - name: Fetch AOSP prebuilts/external deps
         run: bash scripts/fetch_aosp_deps.sh "$PWD/work" 2>&1 | tee deps.log
 
+      - name: Workspace fixups (restore lost symlinks)
+        run: bash scripts/workspace_fixups.sh "$PWD/work" 2>&1 | tee fixups.log
+
       - name: Build (build_with_bazel.py)
         run: |
           set -o pipefail
@@ -57,6 +60,7 @@ jobs:
           name: m0-logs-${{ github.run_id }}
           path: |
             deps.log
+            fixups.log
             work/build.log
           if-no-files-found: ignore
 
