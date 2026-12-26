@@ -37,6 +37,7 @@ jobs:
           readlink -f "$KP/build/kernel/build-tools/path/linux-x86/dtc" 2>&1 || true
           LD_LIBRARY_PATH="$KP/prebuilts/kernel-build-tools/linux-x86/lib64" "$KP/prebuilts/kernel-build-tools/linux-x86/bin/dtc" -v 2>&1 || true
           ls "$KP/prebuilts/kernel-build-tools/linux-x86/bin" | wc -l
+          "$KP/prebuilts/kernel-build-tools/bazel/linux-x86_64/bazel" --version 2>&1 || true
 
       - name: Build (build_with_bazel.py)
         run: |

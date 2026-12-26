@@ -96,5 +96,17 @@ done
 for p in "${pids[@]}"; do wait "$p" || fail=1; done
 if [ "$fail" != 0 ]; then echo "[deps] some deps failed" >&2; exit 1; fi
 
+# --- bazel binary: CLO kernel-build-tools ships bazel 8.0.0, too old for OnePlus 16 kleaf
+# (Starlark `set` is not defined). AOSP main-kernel-2026 kernel-build-tools ships 8.7.0,
+# which run4 proved works. Overlay only the bazel/ directory, keep CLO's tools/dtc.
+AUX="$WS/.aux/aosp-kernel-build-tools"
+rm -rf "$AUX"
+if ! git clone -q --depth 1 -b "${AOSP_KBT_BRANCH:-main-kernel-2026}" "$GS/kernel/prebuilts/build-tools" "$AUX" 2>/dev/null; then
+  git clone -q --depth 1 "$GS/kernel/prebuilts/build-tools" "$AUX"
+fi
+rm -rf "$KP/prebuilts/kernel-build-tools/bazel"
+cp -a "$AUX/bazel" "$KP/prebuilts/kernel-build-tools/bazel"
+echo "[deps] bazel overlay: $("$KP/prebuilts/kernel-build-tools/bazel/linux-x86_64/bazel" --version 2>&1 | head -1)"
+
 echo "[deps] all fetched; size:"
 du -sh "$KP/prebuilts" "$KP/external" 2>/dev/null || true
