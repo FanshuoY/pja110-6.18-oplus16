@@ -1,0 +1,16 @@
+# Smoke-build rawdump_log.ko against the GKI 6.18 kernel (//common:kernel_aarch64)
+# with OnePlus 16's kleaf. The workflow copies this BUILD.bazel + the module
+# sources (rawdump_log.c / Makefile / Kbuild) into work/kernel_platform/rawdump_log/.
+load("//build/kernel/kleaf:kernel.bzl", "kernel_module")
+
+kernel_module(
+    name = "rawdump_log",
+    srcs = glob([
+        "**/*.c",
+        "**/*.h",
+        "**/Kbuild",
+        "**/Makefile",
+    ]),
+    outs = ["rawdump_log.ko"],
+    kernel_build = "//common:kernel_aarch64",
+)
