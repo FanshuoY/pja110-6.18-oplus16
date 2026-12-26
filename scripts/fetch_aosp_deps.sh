@@ -9,9 +9,11 @@ WS="${1:-$PWD/work}"
 KP="$WS/kernel_platform"
 GS=https://android.googlesource.com
 CLO=https://git.codelinaro.org/clo/la
-# OnePlus 16's soc-repo/BUILD.dtc expects Qualcomm's dtc fork (version_non_gen.h, no BUILD.bazel),
-# same as OnePlus 15 manifest: kernel_platform/external/dtc from CodeLinaro.
+# CodeLinaro (Qualcomm) sources, same as OnePlus's own repo manifest:
+#   qcom-dtc  : OnePlus 16's soc-repo/BUILD.dtc expects Qualcomm's dtc fork (version_non_gen.h, no BUILD.bazel)
+#   kernel-build-tools : full tool set (lz4/avbtool/pahole/mkdtimg/...) + dtc 1.7.0 that supports -Wno-interrupt_map
 QCOM_DTC_BRANCH="${QCOM_DTC_BRANCH:-kernel.build.lnx.3.0.r50-rel}"
+QCOM_KBT_BRANCH="${QCOM_KBT_BRANCH:-ks-kernel.lnx.5.0.r81-rel}"
 JOBS="${JOBS:-4}"
 BR_TRY=("${AOSP_BRANCH:-main-kernel-2026}" "")
 
@@ -21,11 +23,13 @@ clone_one() { # name dest_rel
   rm -rf "$dest"; mkdir -p "$(dirname "$dest")"
   local br
   if [[ "$name" == clo:* ]]; then
-    if git clone -q --depth 1 -b "$QCOM_DTC_BRANCH" "$CLO/${name#clo:}" "$dest" 2>/dev/null; then
-      echo "[deps] $rel <- clo:${name#clo:}@$QCOM_DTC_BRANCH"; return 0
+    local rest="${name#clo:}" cname="${name#clo:}" cbr=""
+    if [[ "$rest" == *@* ]]; then cname="${rest%@*}"; cbr="${rest#*@}"; fi
+    if git clone -q --depth 1 -b "$cbr" "$CLO/$cname" "$dest" 2>/dev/null; then
+      echo "[deps] $rel <- clo:$cname@$cbr"; return 0
     fi
     rm -rf "$dest"
-    echo "[deps] FAILED clo:${name#clo:} -> $rel" >&2; return 1
+    echo "[deps] FAILED clo:$cname@$cbr -> $rel" >&2; return 1
   fi
   for br in "${BR_TRY[@]}"; do
     if [ -n "$br" ]; then
@@ -45,7 +49,7 @@ DEPS=(
   "platform/prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8 prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8"
   "platform/prebuilts/build-tools prebuilts/build-tools"
   "platform/prebuilts/clang-tools prebuilts/clang-tools"
-  "kernel/prebuilts/build-tools prebuilts/kernel-build-tools"
+  "clo:kernel/prebuilts/build-tools@${QCOM_KBT_BRANCH} prebuilts/kernel-build-tools"
   "platform/prebuilts/rust-toolchain/linux-x86 prebuilts/rust-toolchain/linux-x86"
   "toolchain/prebuilts/ndk/r27 prebuilts/ndk-r27"
   "platform/prebuilts/jdk/jdk11 prebuilts/jdk/jdk11"
@@ -55,7 +59,7 @@ DEPS=(
   "platform/external/argp-standalone external/argp-standalone"
   "platform/external/avb external/avb"
   "platform/external/dwarves external/dwarves"
-  "clo:kernel_platform/external/dtc external/qcom-dtc"
+  "clo:kernel_platform/external/dtc@${QCOM_DTC_BRANCH} external/qcom-dtc"
   "platform/external/libcap external/libcap"
   "platform/external/libcap-ng external/libcap-ng"
   "platform/external/lz4 external/lz4"

@@ -30,6 +30,14 @@ jobs:
       - name: Workspace fixups (restore lost symlinks)
         run: bash scripts/workspace_fixups.sh "$PWD/work" 2>&1 | tee fixups.log
 
+      - name: Toolchain probe
+        run: |
+          KP="$PWD/work/kernel_platform"
+          ls -l "$KP/build/kernel/build-tools/path/linux-x86/dtc" 2>&1 || true
+          readlink -f "$KP/build/kernel/build-tools/path/linux-x86/dtc" 2>&1 || true
+          LD_LIBRARY_PATH="$KP/prebuilts/kernel-build-tools/linux-x86/lib64" "$KP/prebuilts/kernel-build-tools/linux-x86/bin/dtc" -v 2>&1 || true
+          ls "$KP/prebuilts/kernel-build-tools/linux-x86/bin" | wc -l
+
       - name: Build (build_with_bazel.py)
         run: |
           set -o pipefail
