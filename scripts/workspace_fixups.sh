@@ -25,6 +25,17 @@ ln -sfn "../../prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8/sysroot" 
 # ("File exists"). OnePlus's CLO dtc repo has no BUILD.bazel; drop it here.
 rm -f "$KP/external/qcom-dtc/BUILD.bazel"
 
+# --- @dtc is built from source (kleaf: dtc_from_sources forced on) out of external/qcom-dtc,
+# using OnePlus's soc-repo/BUILD.dtc, which expects version_gen.h / version_non_gen.h in the
+# source tree. AOSP platform/external/dtc only generates version_gen.h from its Makefile.
+if [ -d "$KP/external/qcom-dtc" ]; then
+  for h in version_gen.h version_non_gen.h; do
+    if [ ! -e "$KP/external/qcom-dtc/$h" ]; then
+      printf '#define DTC_VERSION "DTC 1.7.0-Android-build"\n' > "$KP/external/qcom-dtc/$h"
+    fi
+  done
+fi
+
 n=0; miss=0
 while IFS=$'\t' read -r path target; do
   case "${path:-}" in ''|\#*) continue;; esac

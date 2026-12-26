@@ -9,11 +9,16 @@ WS="${1:-$PWD/work}"
 KP="$WS/kernel_platform"
 GS=https://android.googlesource.com
 CLO=https://git.codelinaro.org/clo/la
-# CodeLinaro (Qualcomm) sources, same as OnePlus's own repo manifest:
-#   qcom-dtc  : OnePlus 16's soc-repo/BUILD.dtc expects Qualcomm's dtc fork (version_non_gen.h, no BUILD.bazel)
-#   kernel-build-tools : full tool set (lz4/avbtool/pahole/mkdtimg/...) + dtc 1.7.0 that supports -Wno-interrupt_map
-QCOM_DTC_BRANCH="${QCOM_DTC_BRANCH:-kernel.build.lnx.3.0.r50-rel}"
-QCOM_KBT_BRANCH="${QCOM_KBT_BRANCH:-ks-kernel.lnx.5.0.r81-rel}"
+# Notes (run6/run7 findings):
+#   external/qcom-dtc  : kleaf's bazel.MODULE.bazel maps repo @dtc -> external/qcom-dtc with
+#                        soc-repo/BUILD.dtc, and dtc_from_sources is forced True (--nodtc_from_sources is
+#                        rejected). So dtc is built from source. CodeLinaro's Qualcomm fork is dtc 1.6.0
+#                        on every branch (no `interrupt_map` check) and fails on common's
+#                        `-Wno-interrupt_map`; use AOSP platform/external/dtc (1.7.0, has the check).
+#                        workspace_fixups.sh drops in the version_gen.h/version_non_gen.h the BUILD.dtc expects.
+#   kernel-build-tools : keep AOSP main-kernel-2026 (bazel 8.7.0 + BUILD.bazel has mkbootimg/unpack_bootimg/
+#                        avbtool/pahole/... targets + linux_musl-x86/bin/dtc 1.7.0). CodeLinaro r81 has no
+#                        mkbootimg/unpack_bootimg targets and ships bazel 8.0.0 (too old: Starlark set).
 JOBS="${JOBS:-4}"
 BR_TRY=("${AOSP_BRANCH:-main-kernel-2026}" "")
 
@@ -49,7 +54,7 @@ DEPS=(
   "platform/prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8 prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8"
   "platform/prebuilts/build-tools prebuilts/build-tools"
   "platform/prebuilts/clang-tools prebuilts/clang-tools"
-  "clo:kernel/prebuilts/build-tools@${QCOM_KBT_BRANCH} prebuilts/kernel-build-tools"
+  "kernel/prebuilts/build-tools prebuilts/kernel-build-tools"
   "platform/prebuilts/rust-toolchain/linux-x86 prebuilts/rust-toolchain/linux-x86"
   "toolchain/prebuilts/ndk/r27 prebuilts/ndk-r27"
   "platform/prebuilts/jdk/jdk11 prebuilts/jdk/jdk11"
@@ -59,7 +64,7 @@ DEPS=(
   "platform/external/argp-standalone external/argp-standalone"
   "platform/external/avb external/avb"
   "platform/external/dwarves external/dwarves"
-  "clo:kernel_platform/external/dtc@${QCOM_DTC_BRANCH} external/qcom-dtc"
+  "platform/external/dtc external/qcom-dtc"
   "platform/external/libcap external/libcap"
   "platform/external/libcap-ng external/libcap-ng"
   "platform/external/lz4 external/lz4"
@@ -95,18 +100,6 @@ for spec in "${DEPS[@]}"; do
 done
 for p in "${pids[@]}"; do wait "$p" || fail=1; done
 if [ "$fail" != 0 ]; then echo "[deps] some deps failed" >&2; exit 1; fi
-
-# --- bazel binary: CLO kernel-build-tools ships bazel 8.0.0, too old for OnePlus 16 kleaf
-# (Starlark `set` is not defined). AOSP main-kernel-2026 kernel-build-tools ships 8.7.0,
-# which run4 proved works. Overlay only the bazel/ directory, keep CLO's tools/dtc.
-AUX="$WS/.aux/aosp-kernel-build-tools"
-rm -rf "$AUX"
-if ! git clone -q --depth 1 -b "${AOSP_KBT_BRANCH:-main-kernel-2026}" "$GS/kernel/prebuilts/build-tools" "$AUX" 2>/dev/null; then
-  git clone -q --depth 1 "$GS/kernel/prebuilts/build-tools" "$AUX"
-fi
-rm -rf "$KP/prebuilts/kernel-build-tools/bazel"
-cp -a "$AUX/bazel" "$KP/prebuilts/kernel-build-tools/bazel"
-echo "[deps] bazel overlay: $("$KP/prebuilts/kernel-build-tools/bazel/linux-x86_64/bazel" --version 2>&1 | head -1)"
 
 echo "[deps] all fetched; size:"
 du -sh "$KP/prebuilts" "$KP/external" 2>/dev/null || true

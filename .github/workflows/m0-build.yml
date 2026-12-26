@@ -35,8 +35,12 @@ jobs:
           KP="$PWD/work/kernel_platform"
           ls -l "$KP/build/kernel/build-tools/path/linux-x86/dtc" 2>&1 || true
           readlink -f "$KP/build/kernel/build-tools/path/linux-x86/dtc" 2>&1 || true
-          LD_LIBRARY_PATH="$KP/prebuilts/kernel-build-tools/linux-x86/lib64" "$KP/prebuilts/kernel-build-tools/linux-x86/bin/dtc" -v 2>&1 || true
-          ls "$KP/prebuilts/kernel-build-tools/linux-x86/bin" | wc -l
+          "$KP/prebuilts/kernel-build-tools/linux_musl-x86/bin/dtc" -v 2>&1 || true
+          printf '/dts-v1/;\n/ { compatible = "t"; };\n' > /tmp/t.dts
+          "$KP/prebuilts/kernel-build-tools/linux_musl-x86/bin/dtc" -I dts -O dtb -o /tmp/t.dtb -Wno-interrupt_map /tmp/t.dts && echo "prebuilt dtc accepts -Wno-interrupt_map"
+          ls "$KP/prebuilts/kernel-build-tools/linux_musl-x86/bin" | wc -l
+          ls "$KP/external/qcom-dtc"/version_*.h
+          grep -n "interrupt_map" "$KP/external/qcom-dtc/checks.c" | head -3
           "$KP/prebuilts/kernel-build-tools/bazel/linux-x86_64/bazel" --version 2>&1 || true
 
       - name: Build (build_with_bazel.py)
@@ -48,7 +52,7 @@ jobs:
           export TARGET_BUILD_VARIANT=user
           export OPLUS_VND_BUILD_PLATFORM=SM8975
           KP="$PWD/kernel_platform"
-          export PATH="$KP/prebuilts/clang/host/linux-x86/llvm-binutils-stable:$KP/prebuilts/build-tools/path/linux-x86:$KP/prebuilts/kernel-build-tools/linux-x86/bin:$PATH"
+          export PATH="$KP/prebuilts/clang/host/linux-x86/llvm-binutils-stable:$KP/prebuilts/build-tools/path/linux-x86:$KP/prebuilts/kernel-build-tools/linux_musl-x86/bin:$PATH"
           if [ -d "$KP/prebuilts/jdk/jdk21/linux-x86" ]; then export JAVA_HOME="$KP/prebuilts/jdk/jdk21/linux-x86"; export PATH="$JAVA_HOME/bin:$PATH"; fi
           python3 kernel_platform/build_with_bazel.py \
             -t "${{ inputs.target }}" "${{ inputs.variant }}" \
