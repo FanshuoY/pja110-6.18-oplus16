@@ -40,7 +40,11 @@ while IFS=$'\t' read -r path target; do
   case "${path:-}" in ''|\#*) continue;; esac
   link="$WS/$path"
   if [ -e "$link" ] || [ -L "$link" ]; then continue; fi
-  if [ -e "$(dirname "$link")/$target" ]; then
+  # Resolve the target lexically (realpath -m): the link's parent dir may not exist
+  # yet -- OnePlus's GitHub tarball drops symlink-only directories such as
+  # include/soc/oplus -- so a plain `[ -e dirname/target ]` fails on the ".." parts.
+  resolved="$(realpath -m "$(dirname "$link")/$target")"
+  if [ -e "$resolved" ] || [ -L "$resolved" ]; then
     mkdir -p "$(dirname "$link")"
     ln -sfn "$target" "$link"
     n=$((n + 1))
