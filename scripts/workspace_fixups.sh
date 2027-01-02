@@ -35,18 +35,9 @@ if [ -d "$KP/external/qcom-dtc" ] && ! grep -q 'WARNING(interrupt_map' "$KP/exte
   echo "[fixups] qcom-dtc: backported interrupt_map check"
 fi
 
-# --- rawdump_log.ko needs two VFS exports that exist in common source
-# (EXPORT_SYMBOL_NS(filp_open, "ANDROID_GKI_VFS_...") / EXPORT_SYMBOL_GPL(__kernel_write)) but are
-# dropped from the built vmlinux: trim_nonlisted_kmi=True + UNUSED_KSYMS_WHITELIST comes from
-# common/gki/aarch64/symbols/* and neither symbol is listed there (modpost: undefined!).
-# Whitelist both in the vendor (oplus) symbol list so the kernel keeps the exports.
-SYM="$KP/common/gki/aarch64/symbols/oplus"
-if [ -f "$SYM" ]; then
-  for s in filp_open __kernel_write; do
-    grep -qE "^[[:space:]]+$s\$" "$SYM" || printf '  %s\n' "$s" >> "$SYM"
-  done
-  echo "[fixups] KMI symbol list: whitelisted filp_open __kernel_write"
-fi
+# NOTE: do NOT add filp_open / __kernel_write to the KMI symbol lists: build/kernel/abi/symbols.deny
+# forbids them ("Drivers should not open files directly") and the KmiSymbolList action fails.
+# Instead the build runs with --notrim (see m0-build.yml) so the kernel keeps all its exports.
 
 n=0; miss=0
 while IFS=$'\t' read -r path target; do

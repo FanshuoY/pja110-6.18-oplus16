@@ -58,7 +58,8 @@ jobs:
             -t "${{ inputs.target }}" "${{ inputs.variant }}" \
             --target_build_variant user \
             --out_dir "$PWD/out/msm-kernel-${{ inputs.target }}-${{ inputs.variant }}" \
-            --cache_dir "$PWD/out" 2>&1 | tee "$PWD/build.log"
+            --cache_dir "$PWD/out" \
+            --notrim --nokmi_symbol_list_strict_mode 2>&1 | tee "$PWD/build.log"
 
       - name: rawdump_log smoke build (external module against GKI 6.18)
         run: |
@@ -83,6 +84,7 @@ jobs:
             --override_module=rules_kotlin="$KP/build/kernel/kleaf/bzlmod/fake_modules/rules_kotlin"
             --override_module=protobuf="$KP/build/kernel/kleaf/bzlmod/fake_modules/protobuf"
             --override_module=rules_java="$KP/build/kernel/kleaf/bzlmod/fake_modules/rules_java"
+            --notrim --nokmi_symbol_list_strict_mode
             --symlink_prefix=/)
           "${BZ[@]}" build "${BFLAGS[@]}" //rawdump_log:rawdump_log 2>&1 | tee "$GITHUB_WORKSPACE/rawdump.log"
           KO="$(find "$OUT_ROOT" -name rawdump_log.ko -type f | head -1)"
