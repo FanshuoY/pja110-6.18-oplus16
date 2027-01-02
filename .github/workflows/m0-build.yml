@@ -73,7 +73,9 @@ jobs:
           cp "$GITHUB_WORKSPACE/m0/rawdump_log/BUILD.bazel" rawdump_log/
           # kleaf 调 make 时传 KERNEL_SRC=<sandbox 内 6.18 内核树>，不传 KDIR；上游 Makefile 默认 KDIR=/lib/modules/$(uname -r)/build（会误用宿主 azure 7.0 头文件）→ 改为优先 KERNEL_SRC
           sed -i 's|^KDIR ?=.*|KDIR ?= $(if $(KERNEL_SRC),$(KERNEL_SRC),/lib/modules/$(shell uname -r)/build)|' rawdump_log/Makefile
-          head -8 rawdump_log/Makefile
+          # kleaf 的 kernel_module 在 modules 之后还会跑 make modules_install（INSTALL_MOD_PATH / INSTALL_MOD_DIR 由 kleaf 传入，走 MAKEFLAGS）；上游 Makefile 没有这个 target
+          grep -q '^modules_install:' rawdump_log/Makefile || printf 'modules_install:\n\t$(MAKE) -C $(KDIR) M=$(PWD) modules_install\n' >> rawdump_log/Makefile
+          cat rawdump_log/Makefile
           KP="$PWD"
           export PATH="$KP/prebuilts/clang/host/linux-x86/llvm-binutils-stable:$KP/prebuilts/build-tools/path/linux-x86:$KP/prebuilts/kernel-build-tools/linux_musl-x86/bin:$PATH"
           if [ -d "$KP/prebuilts/jdk/jdk21/linux-x86" ]; then export JAVA_HOME="$KP/prebuilts/jdk/jdk21/linux-x86"; export PATH="$JAVA_HOME/bin:$PATH"; fi
