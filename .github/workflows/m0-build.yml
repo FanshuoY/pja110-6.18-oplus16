@@ -70,17 +70,22 @@ jobs:
           echo "rawdump_log source commit: $(git -C /tmp/rawdump_src rev-parse HEAD)"
           cp /tmp/rawdump_src/rawdump_log.c /tmp/rawdump_src/Makefile /tmp/rawdump_src/Kbuild rawdump_log/
           cp "$GITHUB_WORKSPACE/m0/rawdump_log/BUILD.bazel" rawdump_log/
+          # kleaf 调 make 时传 KERNEL_SRC=<sandbox 内 6.18 内核树>，不传 KDIR；上游 Makefile 默认 KDIR=/lib/modules/$(uname -r)/build（会误用宿主 azure 7.0 头文件）→ 改为优先 KERNEL_SRC
+          sed -i 's|^KDIR ?=.*|KDIR ?= $(if $(KERNEL_SRC),$(KERNEL_SRC),/lib/modules/$(shell uname -r)/build)|' rawdump_log/Makefile
+          head -8 rawdump_log/Makefile
           KP="$PWD"
           export PATH="$KP/prebuilts/clang/host/linux-x86/llvm-binutils-stable:$KP/prebuilts/build-tools/path/linux-x86:$KP/prebuilts/kernel-build-tools/linux_musl-x86/bin:$PATH"
           if [ -d "$KP/prebuilts/jdk/jdk21/linux-x86" ]; then export JAVA_HOME="$KP/prebuilts/jdk/jdk21/linux-x86"; export PATH="$JAVA_HOME/bin:$PATH"; fi
-          BZ=(tools/bazel --output_root="$PWD/../out" --output_user_root="$PWD/../out/bazel-cache")
+          OUT_ROOT="$(cd "$PWD/.." && pwd)/out"
+          echo "OUT_ROOT=$OUT_ROOT"
+          BZ=(tools/bazel --output_root="$OUT_ROOT" --output_user_root="$OUT_ROOT/bazel-cache")
           BFLAGS=(--//soc-repo:skip_abl=true --incompatible_sandbox_hermetic_tmp=false --noenable_workspace
             --override_module=rules_kotlin="$KP/build/kernel/kleaf/bzlmod/fake_modules/rules_kotlin"
             --override_module=protobuf="$KP/build/kernel/kleaf/bzlmod/fake_modules/protobuf"
             --override_module=rules_java="$KP/build/kernel/kleaf/bzlmod/fake_modules/rules_java"
             --symlink_prefix=/)
           "${BZ[@]}" build "${BFLAGS[@]}" //rawdump_log:rawdump_log 2>&1 | tee "$GITHUB_WORKSPACE/rawdump.log"
-          KO="$(find "$PWD/../out" -name rawdump_log.ko -type f | head -1)"
+          KO="$(find "$OUT_ROOT" -name rawdump_log.ko -type f | head -1)"
           echo "rawdump_log.ko: $KO"
           test -n "$KO"
           cp "$KO" "$GITHUB_WORKSPACE/rawdump_log.ko"

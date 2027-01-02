@@ -5,8 +5,8 @@
 - [x] Actions 探测 AOSP 依赖可达性：android.googlesource.com 在 Actions 可达（kernel/manifest 有 common-android17-6.18；kernel/common 有 android17-6.18）
 - [x] 组装工作区（sync_sources.sh，按 repo manifest 布局：work/kernel_platform/{common,soc-repo} + work/vendor）
 - [x] 补齐 prebuilts / external 依赖（fetch_aosp_deps.sh，来源 AOSP manifest default.xml）
-- [ ] 原样构建一加 16 art 变体（m0-build.yml 已提交，待跑通）
-- [ ] rawdump_log.ko 冒烟编译
+- [x] 原样构建一加 16 art 变体（run10 成功：11444 actions，6733s / 112 分钟，dist 安装到 work/out/msm-kernel-art-perf/dist 与 art-perf16k/dist）
+- [ ] rawdump_log.ko 冒烟编译（run10 失败：Makefile 用了宿主内核头文件；已修，run11 待跑）
 
 ## 日志
 - 2026-12-26：仓库建立（FanshuoY/pja110-6.18-oplus16），M0 开工。
@@ -24,3 +24,4 @@
 - 2026-12-26 rawdump 冒烟步骤已加入 m0-build.yml（构建成功后在同一 bazel 缓存上 `//rawdump_log:rawdump_log`，`kernel_module` 对 `//common:kernel_aarch64`，源码固定从 NikoRurQwQRuaaMeow/chirunoneko_kernel_rawdump_log_debug-modules 拉取）；BUILD.bazel 在 `m0/rawdump_log/BUILD.bazel`。待 run8 结果后由下一次运行验证。
 - 2026-12-26 run8（51932547786）：dtc/fdtoverlaymerge 已能编译，构建推进 66 分钟，在 vendor DDK 模块 `//vendor/oplus/kernel/mm:art16k_perf_oplus_bsp_dynamic_readahead` 失败：缺 `linux/osi_healthinfo.h`。对照 sm8850 全部 40 条 soc-repo 符号链接补齐 TSV（新增 16 条，其中 `include/linux/osi_healthinfo.h` 目标修正为 sm8975 实际路径 `vendor/oplus/kernel/cpu/sched/sched_assist/osi_healthinfo.h`；另有 bindings/dtc include-prefixes/dummy-tools 等）；另 59 条 sm8850 dt 仓库链接（charger v1 / audio codecs 等）在 sm8975 已无对应目录，跳过。run9 待跑（含 rawdump_log.ko 冒烟步骤）。
 - 2026-12-26 run9（51940960716）：`include/linux/osi_healthinfo.h` 已修复（dynamic_readahead 过了），但又在 `//vendor/oplus/kernel/storage:art_perf_oplus_file_record` 失败：缺 `soc/oplus/boot/oplus_project.h`。根因：sm8975 公开仓库里 `include/soc/oplus` 整个目录是“纯符号链接目录”，GitHub tar 包里丢失后目录本身也不存在，fixups 里 `[ -e "$(dirname "$link")/$target" ]` 对含 `..` 的路径解析失败（即使目标 `vendor/oplus/kernel/boot/include` 真实存在）→ 改用 `realpath -m` 词法解析目标，修复后可多恢复 9 条 `include/soc/oplus/*`（boot/system/dfr/dft/device_info/magcvr_notify/touchpanel_event_notify/ufs-oplus-dbg）+ `drivers/soc/oplus/power` 等。run10 待跑。
+- 2026-12-26 run10（51946242805，commit 647b92a）：**Build 成功** —— `build_with_bazel.py` 4 个 dist target 全部完成，`Elapsed time: 6733s`（约 112 分钟），11444 actions，`Build completed successfully!`，dist 装到 `work/out/msm-kernel-art-perf/dist`、`msm-kernel-art-perf16k/dist`。随后 `rawdump_log smoke build` 失败：日志里编译用到了宿主 `/usr/src/linux-headers-7.0.0-1020-azure` 头文件（`CONFIG_ARM64_VA_BITS` 未定义、`asm/sync_core.h` 找不到）。根因：kleaf `kernel_module` 调 `make -C ext_mod ... modules` 时只传 `KERNEL_SRC=${ROOT_DIR}/${KERNEL_DIR}`，而 rawdump 仓库的 Makefile 写的是 `KDIR ?= /lib/modules/$(shell uname -r)/build`，于是编到了宿主 azure 内核。另注意到两次 bazel 调用 `--output_root` 文本不同（`work/kernel_platform/../out` vs `/work/out`）导致 bazel server 被杀重启（虽靠 action cache 仍 52s 完成）。修复（run11）：① workflow 里 sed 改写 rawdump Makefile 为 `KDIR ?= $(if $(KERNEL_SRC),$(KERNEL_SRC),...)`；② 归一化 `OUT_ROOT="$(cd "$PWD/.." && pwd)/out"` 复用同一 bazel server/缓存。run11 待跑。
